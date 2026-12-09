@@ -34,6 +34,17 @@ describe("custoDoTurno", () => {
     expect(r.custoTurnoUsd).toBeCloseTo(0.1, 4)
   })
 
+  // O banco guarda o acumulado com 4 casas: o anterior pode voltar um pouco maior que o valor cru do SDK.
+  it("turno sem gasto novo, com o anterior arredondado para cima pelo banco, vale zero", () => {
+    const r = custoDoTurno({ custoUsd: 4.2955606, modelos: null }, { custoUsd: 4.2956, modelos: null })
+    expect(r.custoTurnoUsd).toBe(0)
+  })
+
+  it("a folga do arredondamento não esconde uma conversa reiniciada", () => {
+    const r = custoDoTurno({ custoUsd: 4.29, modelos: null }, { custoUsd: 4.2956, modelos: null })
+    expect(r.custoTurnoUsd).toBeCloseTo(4.29, 4)
+  })
+
   it("aplica a regra a cada modelo; modelo sem valor anterior entra com o próprio valor", () => {
     const r = custoDoTurno(
       { custoUsd: 0.5, modelos: { sonnet: 0.45, haiku: 0.05 } },

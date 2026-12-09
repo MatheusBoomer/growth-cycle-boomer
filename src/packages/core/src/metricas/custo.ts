@@ -6,14 +6,17 @@ function arredondar(valor: number): number {
   return Math.round(valor * 10000) / 10000
 }
 
+/** O banco guarda o acumulado com 4 casas: uma queda deste tamanho é arredondamento, não reinício. */
+const FOLGA_ARREDONDAMENTO = 0.0001
+
 /**
  * O acumulado do SDK vale para a conversa inteira. O custo do turno é a diferença
  * para o acumulado do turno anterior da mesma conversa. Se o acumulado caiu, a
  * conversa recomeçou a contagem e o turno vale o valor atual.
  */
 function diferenca(atual: number, anterior: number | null | undefined): number {
-  if (anterior == null || atual < anterior) return arredondar(atual)
-  return arredondar(atual - anterior)
+  if (anterior == null || anterior - atual > FOLGA_ARREDONDAMENTO) return arredondar(atual)
+  return Math.max(0, arredondar(atual - anterior))
 }
 
 export function custoDoTurno(
