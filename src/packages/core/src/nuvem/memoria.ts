@@ -133,7 +133,8 @@ export class MemoriaRepositorio implements Repositorio {
   async ultimoUsoDaSessao(slug: string, sessao: string): Promise<Acumulado | null> {
     let ultimo: RegistroUsoTurno | null = null
     for (const u of this.usos) {
-      if (u.slug !== slug || u.sessao !== sessao) continue
+      // Turno sem custo (interrompido) ou zerado (processo que caiu) não serve de anterior: contaria a conversa de novo.
+      if (u.slug !== slug || u.sessao !== sessao || !u.custoUsd) continue
       if (!ultimo || u.fim >= ultimo.fim) ultimo = u
     }
     if (!ultimo) return null
@@ -143,7 +144,7 @@ export class MemoriaRepositorio implements Repositorio {
   async ultimoUsoAntigo(slug: string, etapa: EtapaId): Promise<Acumulado | null> {
     let ultimo: RegistroUsoTurno | null = null
     for (const u of this.usos) {
-      if (u.slug !== slug || u.etapa !== etapa || u.sessao !== null || u.custoTurnoUsd !== null) continue
+      if (u.slug !== slug || u.etapa !== etapa || u.sessao !== null || u.custoTurnoUsd !== null || !u.custoUsd) continue
       if (!ultimo || u.fim >= ultimo.fim) ultimo = u
     }
     return ultimo ? { custoUsd: ultimo.custoUsd, modelos: null } : null

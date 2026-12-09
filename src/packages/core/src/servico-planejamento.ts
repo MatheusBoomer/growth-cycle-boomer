@@ -251,24 +251,34 @@ export class ServicoPlanejamento {
 
   /**
    * Guarda o custo e os tokens de um turno (no disco local não faz nada). O custo do turno é a diferença para o
-   * acumulado do turno anterior da mesma sessão; se a consulta ao anterior falhar, o turno vale o acumulado e a
-   * linha é gravada do mesmo jeito. Numa conversa retomada que começou antes do custo por turno (as linhas antigas
+   * acumulado do turno anterior da mesma sessão. A consulta ao anterior é tentada duas vezes; se as duas falharem,
+   * a linha é gravada do mesmo jeito, mas numa conversa retomada ela fica sem custo do turno (o acumulado contaria a
+   * conversa de novo) e numa conversa nova vale o acumulado. Numa conversa retomada que começou antes do custo por turno (as linhas antigas
    * não têm sessão), o primeiro turno novo parte do acumulado da linha antiga mais recente da etapa, que a estimativa
    * de `custoPorEtapa` já conta.
    */
   async registrarUso(entrada: EntradaUsoTurno): Promise<void> {
     const { retomada, ...r } = entrada
     let anterior: Acumulado | null = null
-    if (r.sessao) {
+    let semLeitura = false
+    const sessao = r.sessao
+    if (sessao) {
+      const ler = async () => {
+        const daSessao = await this.arm.ultimoUsoDaSessao(r.slug, sessao)
+        return daSessao || !retomada ? daSessao : this.arm.ultimoUsoAntigo(r.slug, r.etapa)
+      }
       try {
-        anterior = await this.arm.ultimoUsoDaSessao(r.slug, r.sessao)
-        if (!anterior && retomada) anterior = await this.arm.ultimoUsoAntigo(r.slug, r.etapa)
+        anterior = await ler().catch(ler)
       } catch (e) {
+        semLeitura = true
         console.error(`Não consegui ler o turno anterior da sessão de "${r.slug}":`, e)
       }
     }
-    const { custoTurnoUsd, modelos } = custoDoTurno({ custoUsd: r.custoUsd, modelos: r.modelosAcumulado }, anterior)
-    const registro: RegistroUsoTurno = { ...r, custoTurnoUsd, modelos }
+    const calculado =
+      semLeitura && retomada
+        ? { custoTurnoUsd: null, modelos: null }
+        : custoDoTurno({ custoUsd: r.custoUsd, modelos: r.modelosAcumulado }, anterior)
+    const registro: RegistroUsoTurno = { ...r, ...calculado }
     return this.arm.registrarUso(registro)
   }
 

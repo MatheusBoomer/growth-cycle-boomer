@@ -349,6 +349,43 @@ export function contratoRepositorio(
         expect(await repo.ultimoUsoAntigo(slug, "05")).toBeNull()
       })
 
+      it("ultimoUsoDaSessao ignora turno sem custo (interrompido)", async () => {
+        const repo = await criar()
+        const slug = novoSlug()
+        await repo.criarProspect(slug)
+        const semCusto = { custoUsd: null, custoTurnoUsd: null, modelos: null, modelosAcumulado: null, status: "interrompido" as const }
+        await repo.registrarUso(turno(slug, { ...semCusto, fim: T2 }))
+        expect(await repo.ultimoUsoDaSessao(slug, "s1")).toBeNull()
+        await repo.registrarUso(turno(slug, { fim: T1 }))
+        expect(await repo.ultimoUsoDaSessao(slug, "s1")).toEqual({ custoUsd: 0.3, modelos: { opus: 0.3 } })
+      })
+
+      it("ultimoUsoDaSessao e ultimoUsoAntigo ignoram custo zerado", async () => {
+        const repo = await criar()
+        const slug = novoSlug()
+        await repo.criarProspect(slug)
+        const zerada = { custoUsd: 0, custoTurnoUsd: 0, modelos: {}, modelosAcumulado: {}, status: "erro" as const }
+        const antiga = (parcial: Partial<RegistroUsoTurno>) =>
+          turno(slug, { sessao: null, custoTurnoUsd: null, modelos: null, modelosAcumulado: null, ...parcial })
+        await repo.registrarUso(turno(slug, { fim: T1 }))
+        await repo.registrarUso(turno(slug, { ...zerada, fim: T2 }))
+        await repo.registrarUso(antiga({ custoUsd: 0.6, fim: T1 }))
+        await repo.registrarUso(antiga({ custoUsd: 0, fim: T2 }))
+        expect(await repo.ultimoUsoDaSessao(slug, "s1")).toEqual({ custoUsd: 0.3, modelos: { opus: 0.3 } })
+        expect(await repo.ultimoUsoAntigo(slug, "03")).toEqual({ custoUsd: 0.6, modelos: null })
+      })
+
+      it("ultimoUsoAntigo ignora linha sem custo", async () => {
+        const repo = await criar()
+        const slug = novoSlug()
+        await repo.criarProspect(slug)
+        const antiga = (parcial: Partial<RegistroUsoTurno>) =>
+          turno(slug, { sessao: null, custoTurnoUsd: null, modelos: null, modelosAcumulado: null, ...parcial })
+        await repo.registrarUso(antiga({ custoUsd: 0.6, fim: T1 }))
+        await repo.registrarUso(antiga({ custoUsd: null, status: "interrompido", fim: T2 }))
+        expect(await repo.ultimoUsoAntigo(slug, "03")).toEqual({ custoUsd: 0.6, modelos: null })
+      })
+
       it("listarUsos sem slug usa os ativos informados, sem consultá-los de novo", async () => {
         const repo = await criar()
         const a = novoSlug()
