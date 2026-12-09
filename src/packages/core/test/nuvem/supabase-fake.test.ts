@@ -338,6 +338,7 @@ describe("SupabaseRepositorio (cliente falso)", () => {
         ["eq", "slug", "p"],
         ["eq", "sessao", "s1"],
       ])
+      expect(op(c, "gt")).toEqual(["gt", "custo_usd", 0])
       expect(c.ops.filter(([m]) => m === "order")[0]).toEqual(["order", "fim", { ascending: false }])
       expect(op(c, "limit")).toEqual(["limit", 1])
     })
@@ -363,6 +364,7 @@ describe("SupabaseRepositorio (cliente falso)", () => {
         ["is", "sessao", null],
         ["is", "custo_turno_usd", null],
       ])
+      expect(op(c, "gt")).toEqual(["gt", "custo_usd", 0])
       expect(c.ops.filter(([m]) => m === "order")[0]).toEqual(["order", "fim", { ascending: false }])
       expect(op(c, "limit")).toEqual(["limit", 1])
     })

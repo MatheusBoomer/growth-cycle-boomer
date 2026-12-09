@@ -400,6 +400,8 @@ export class SupabaseRepositorio implements Repositorio {
       .select("custo_usd, modelos_acumulado")
       .eq("slug", slug)
       .eq("sessao", sessao)
+      // Turno sem custo (interrompido) ou zerado (processo que caiu) não serve de anterior: contaria a conversa de novo.
+      .gt("custo_usd", 0)
       .order("fim", { ascending: false })
       .order("id", { ascending: false })
       .limit(1)
@@ -420,6 +422,7 @@ export class SupabaseRepositorio implements Repositorio {
       .eq("etapa", etapa)
       .is("sessao", null)
       .is("custo_turno_usd", null)
+      .gt("custo_usd", 0)
       .order("fim", { ascending: false })
       .order("id", { ascending: false })
       .limit(1)

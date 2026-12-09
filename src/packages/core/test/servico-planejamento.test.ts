@@ -2178,7 +2178,60 @@ describe("custo por turno e métricas (dados na nuvem)", () => {
     expect(repositorio.usos[0]).toMatchObject({ custoUsd: null, custoTurnoUsd: null })
   })
 
-  it("se a consulta do turno anterior falhar, grava o turno do mesmo jeito, valendo o acumulado", async () => {
+  it("depois de um turno interrompido (sem custo), o turno seguinte não conta a conversa de novo", async () => {
+    await nuvem.criarProspect("Cliente", null)
+    await nuvem.registrarUso(entrada("cliente", { custoUsd: 10, modelosAcumulado: { opus: 10 } }))
+    await nuvem.registrarUso(
+      entrada("cliente", { custoUsd: null, modelosAcumulado: null, status: "interrompido", fim: "2026-10-27T12:05:00.000Z" }),
+    )
+    await nuvem.registrarUso(
+      entrada("cliente", { custoUsd: 10.5, modelosAcumulado: { opus: 10.5 }, fim: "2026-10-27T12:10:00.000Z" }),
+    )
+    expect(repositorio.usos.map((u) => [u.custoTurnoUsd, u.modelos])).toEqual([
+      [10, { opus: 10 }],
+      [null, null],
+      [0.5, { opus: 0.5 }],
+    ])
+  })
+
+  const T = (minuto: number) => `2026-10-27T12:${String(minuto).padStart(2, "0")}:00.000Z`
+
+  it("resultado zerado (queda do processo) não vira ponto de partida do turno seguinte", async () => {
+    await nuvem.criarProspect("Cliente", null)
+    await nuvem.registrarUso(entrada("cliente", { custoUsd: 10, modelosAcumulado: { opus: 10 } }))
+    await nuvem.registrarUso(entrada("cliente", { custoUsd: 0, modelosAcumulado: {}, status: "erro", fim: T(5) }))
+    await nuvem.registrarUso(entrada("cliente", { custoUsd: 10.5, modelosAcumulado: { opus: 10.5 }, fim: T(10) }))
+    expect(repositorio.usos.map((u) => u.custoTurnoUsd)).toEqual([10, 0, 0.5])
+  })
+
+  it("falha passageira ao ler o turno anterior é tentada de novo", async () => {
+    await nuvem.criarProspect("Cliente", null)
+    await nuvem.registrarUso(entrada("cliente", { custoUsd: 10 }))
+    vi.spyOn(repositorio, "ultimoUsoDaSessao").mockRejectedValueOnce(new Error("banco fora do ar"))
+    await nuvem.registrarUso(entrada("cliente", { retomada: true, custoUsd: 10.5, fim: T(5) }))
+    expect(repositorio.usos.at(-1)).toMatchObject({ custoTurnoUsd: 0.5 })
+  })
+
+  it("conversa retomada sem conseguir ler o anterior fica sem custo do turno, e o seguinte parte dela", async () => {
+    await nuvem.criarProspect("Cliente", null)
+    await nuvem.registrarUso(entrada("cliente", { custoUsd: 10, modelosAcumulado: { opus: 10 } }))
+    const leitura = vi.spyOn(repositorio, "ultimoUsoDaSessao").mockRejectedValue(new Error("banco fora do ar"))
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    await nuvem.registrarUso(
+      entrada("cliente", { retomada: true, custoUsd: 10.5, modelosAcumulado: { opus: 10.5 }, fim: T(5) }),
+    )
+    expect(leitura).toHaveBeenCalledTimes(2)
+    expect(log).toHaveBeenCalled()
+    expect(repositorio.usos.at(-1)).toMatchObject({ custoUsd: 10.5, custoTurnoUsd: null, modelos: null })
+    leitura.mockRestore()
+    log.mockRestore()
+    await nuvem.registrarUso(
+      entrada("cliente", { retomada: true, custoUsd: 11, modelosAcumulado: { opus: 11 }, fim: T(10) }),
+    )
+    expect(repositorio.usos.at(-1)).toMatchObject({ custoTurnoUsd: 0.5, modelos: { opus: 0.5 } })
+  })
+
+  it("se a consulta falhar numa conversa nova, o turno vale o acumulado", async () => {
     await nuvem.criarProspect("Cliente", null)
     vi.spyOn(repositorio, "ultimoUsoDaSessao").mockRejectedValue(new Error("banco fora do ar"))
     const log = vi.spyOn(console, "error").mockImplementation(() => {})

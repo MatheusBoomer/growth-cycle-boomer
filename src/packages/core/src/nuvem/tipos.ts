@@ -92,11 +92,11 @@ export interface Repositorio {
   /** Apaga toda a conversa e todos os comentários do prospect; o prospect e o uso ficam. */
   limparConversasEComentarios(slug: string): Promise<void>
   registrarUso(r: RegistroUsoTurno): Promise<void>
-  /** Acumulado do turno mais recente (por `fim`) dessa sessão no prospect; null se não há. */
+  /** Acumulado do turno mais recente (por `fim`) dessa sessão no prospect, entre os de custo maior que zero; null se não há. */
   ultimoUsoDaSessao(slug: string, sessao: string): Promise<Acumulado | null>
   /**
    * Acumulado da linha antiga mais recente (por `fim`) da etapa no prospect: sem sessão e sem custo do turno, de
-   * antes do custo por turno. `modelos` é sempre null; null se não há linha antiga.
+   * antes do custo por turno, entre as de custo maior que zero. `modelos` é sempre null; null se não há linha antiga.
    */
   ultimoUsoAntigo(slug: string, etapa: EtapaId): Promise<Acumulado | null>
   /**
